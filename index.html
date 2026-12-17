@@ -1270,6 +1270,11 @@ function censorName(name) {
 function displayName(ev, name) {
   return (ev && ev.censorNames) ? censorName(name) : name;
 }
+// ev.censorAid: hide the AID ("KCC*****IDY") instead of / as well as the name. Search then needs the FULL AID,
+// so nobody can dig out other players' AIDs by typing a few letters; the matching row shows the full AID.
+function displayAid(ev, aid) {
+  return (ev && ev.censorAid) ? censorName(aid) : aid;
+}
 
 // ── SUPABASE ──────────────────────────────────────────────────────────────
 const SB_URL  = 'https://tkwxdohgqinldpvdkqnt.supabase.co';
@@ -1436,9 +1441,11 @@ function searchSection(type) {
   const pp = type === 'lucky' ? (ev.luckyPerPage || 5) : (ev.conditionPerPage || 10);
 
   // Find first matching index (AID or name)
-  const idx = list.findIndex(w =>
-    (w.aid  || '').toLowerCase().includes(query) ||
-    (w.name || '').toLowerCase().includes(query)
+  const idx = list.findIndex(w => ev.censorAid
+    ? (w.aid || '').toLowerCase() === query ||                        // hidden AIDs: full AID only
+      (!ev.censorNames && (w.name || '').toLowerCase().includes(query))
+    : (w.aid  || '').toLowerCase().includes(query) ||
+      (w.name || '').toLowerCase().includes(query)
   );
 
   const note = document.getElementById(type === 'lucky' ? 'luckySearchNote' : 'condSearchNote');
@@ -1472,6 +1479,10 @@ function searchSection(type) {
       const rows = document.querySelectorAll('#' + bodyId + ' tr');
       const targetRow = rows[posOnPage];
       if (!targetRow) return;
+      if (ev.censorAid && (list[idx].aid || '').toLowerCase() === query) {   // player typed their own full AID → show it
+        const cell = targetRow.querySelector('.td-aid');
+        if (cell) cell.textContent = list[idx].aid;
+      }
       targetRow.classList.remove('aid-blink');
       void targetRow.offsetWidth; // force reflow to restart animation
       targetRow.classList.add('aid-blink');
@@ -1834,7 +1845,7 @@ function render() {
     document.getElementById('luckyDrawBody').innerHTML = slice.map((w,i)=>`<tr>
       <td class="td-num" data-label="#">${luckyPage*pp+i+1}</td>
       <td class="td-name" data-label="${sanitise(colNameTh)}">${sanitise(displayName(ev, w.name))}</td>
-      <td class="td-aid"  data-label="${sanitise(colAidTh)}">${sanitise(w.aid)}</td>
+      <td class="td-aid"  data-label="${sanitise(colAidTh)}">${sanitise(displayAid(ev, w.aid))}</td>
       <td class="td-reward" data-label="${sanitise(colRewardTh)}">${sanitise(w.reward)}</td>
     </tr>`).join('');
     renderPag('luckyPagination',luckyPage,totalPages,'lucky');
@@ -1849,7 +1860,7 @@ function render() {
   document.getElementById('conditionBody').innerHTML = cslice.map((w,i)=>`<tr>
     <td class="td-num" data-label="#">${condPage*cp+i+1}</td>
     <td class="td-name" data-label="${sanitise(colNameTh)}">${sanitise(displayName(ev, w.name))}</td>
-    <td class="td-aid"  data-label="${sanitise(colAidTh)}">${sanitise(w.aid)}</td>
+    <td class="td-aid"  data-label="${sanitise(colAidTh)}">${sanitise(displayAid(ev, w.aid))}</td>
     <td class="td-reward" data-label="${sanitise(colRewardTh)}">${sanitise(w.reward)}</td>
   </tr>`).join('');
   renderPag('condPagination',condPage,ctotalPages,'cond');
